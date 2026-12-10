@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { PRICING } from "../data/content";
 import { clearAdminSession, isAdminSessionValid, lockRemainingMs, verifyAdminLogin } from "../lib/admin-auth";
 import {
-  clearQuoteHistory,
-  deleteQuoteHistory,
   historyToDetails,
   listQuoteHistory,
   saveQuoteHistory,
+  shortSeal,
+  type LedgerMode,
   type QuoteHistoryItem,
 } from "../lib/quote-history";
 import {
@@ -108,7 +108,9 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
   const [address, setAddress] = useState("");
   const [currency, setCurrency] = useState<QuoteCurrency>("USD");
   const [rates, setRates] = useState<Record<string, number> | null | undefined>(undefined);
-  const [history, setHistory] = useState<QuoteHistoryItem[]>(() => listQuoteHistory());
+  const [history, setHistory] = useState<QuoteHistoryItem[]>([]);
+  const [ledgerMode, setLedgerMode] = useState<LedgerMode>("local");
+  const [historyLoading, setHistoryLoading] = useState(true);
   const [filter, setFilter] = useState<"all" | DocumentKind>("all");
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState("");
@@ -118,6 +120,20 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
     let active = true;
     fetchUsdRates().then((next) => {
       if (active) setRates(next);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    setHistoryLoading(true);
+    listQuoteHistory().then((result) => {
+      if (!active) return;
+      setHistory(result.items);
+      setLedgerMode(result.mode);
+      setHistoryLoading(false);
     });
     return () => {
       active = false;
@@ -142,7 +158,11 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
     [history, filter],
   );
 
-  const refreshHistory = () => setHistory(listQuoteHistory());
+  const refreshHistory = async () => {
+    const result = await listQuoteHistory();
+    setHistory(result.items);
+    setLedgerMode(result.mode);
+  };
 
   const loadItem = (item: QuoteHistoryItem) => {
     setActiveId(item.id);
@@ -195,10 +215,14 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
         issued: new Date(),
       };
       await downloadQuote(details);
-      const saved = saveQuoteHistory(details);
-      setActiveId(saved.id);
-      refreshHistory();
-      setStatus(`${kind === "invoice" ? "Invoice" : "Quote"} downloaded and kept in history on this device.`);
+      const saved = await saveQuoteHistory(details);
+      setActiveId(saved.item.id);
+      await refreshHistory();
+      setStatus(
+        saved.mode === "shared"
+          ? `${kind === "invoice" ? "Invoice" : "Quote"} sealed to the shared ledger (stamp ${shortSeal(saved.item.seal)}).`
+          : `${kind === "invoice" ? "Invoice" : "Quote"} sealed on this device (shared ledger offline). Stamp ${shortSeal(saved.item.seal)}.`,
+      );
     } catch {
       setStatus("Could not prepare the PDF. Try again.");
     } finally {
@@ -356,22 +380,14 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
 
         <section className="card p-5 sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-bold text-ink">History</h2>
-            <button
-              type="button"
-              className="text-sm font-semibold text-grey hover:text-ink disabled:opacity-40"
-              disabled={history.length === 0}
-              onClick={() => {
-                if (window.confirm("Clear all quotation and invoice history on this device?")) {
-                  clearQuoteHistory();
-                  refreshHistory();
-                  setActiveId(null);
-                }
-              }}
-            >
-              Clear all
-            </button>
+            <h2 className="text-lg font-bold text-ink">Sealed history</h2>
+            <span className="rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-grey">
+              {ledgerMode === "shared" ? "Shared ledger" : "Device cache"}
+            </span>
           </div>
+          <p className="mt-2 text-sm text-grey">
+            Records are read-only digital stamps. They cannot be edited or deleted from this panel.
+          </p>
 
           <div className="mt-4 flex flex-wrap gap-2">
             {(["all", "quote", "invoice"] as const).map((value) => (
@@ -389,9 +405,13 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
           </div>
 
           <ul className="mt-4 max-h-[70vh] space-y-3 overflow-auto pr-1">
-            {visible.length === 0 ? (
+            {historyLoading ? (
               <li className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-sm text-grey">
-                No documents yet. Create a quote or invoice to keep it here.
+                Loading sealed records…
+              </li>
+            ) : visible.length === 0 ? (
+              <li className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-sm text-grey">
+                No sealed documents yet. Create a quote or invoice to stamp one.
               </li>
             ) : (
               visible.map((item) => (
@@ -403,12 +423,15 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-green">{item.kind}</p>
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-green">
+                        {item.kind} · sealed
+                      </p>
                       <p className="mt-1 font-bold text-ink">{item.name}</p>
                       <p className="mt-0.5 text-xs text-grey">
                         {item.trackers} {item.trackers === 1 ? "tracker" : "trackers"} · USD {item.unitPriceUsd}/ea ·{" "}
                         {item.currency} · {new Date(item.createdAt).toLocaleString()}
                       </p>
+                      <p className="mt-1 font-mono text-[10px] text-grey-2">Stamp {shortSeal(item.seal)}</p>
                     </div>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -428,24 +451,15 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
                     >
                       Download PDF
                     </button>
-                    <button
-                      type="button"
-                      className="rounded-full border border-line bg-white px-3 py-1.5 text-xs font-semibold text-grey hover:border-orange hover:text-ink"
-                      onClick={() => {
-                        deleteQuoteHistory(item.id);
-                        refreshHistory();
-                        if (activeId === item.id) setActiveId(null);
-                      }}
-                    >
-                      Delete
-                    </button>
                   </div>
                 </li>
               ))
             )}
           </ul>
           <p className="mt-4 text-xs leading-relaxed text-grey">
-            History is stored only in this browser (localStorage). Signing in on another device starts with an empty list.
+            {ledgerMode === "shared"
+              ? "Anyone signed into this admin panel sees the same sealed ledger. New documents can be created; existing stamps stay read-only."
+              : "Shared ledger is offline or not configured (needs GITHUB_TOKEN on the host). Sealed copies are cached on this device until sync is available."}
           </p>
         </section>
       </div>

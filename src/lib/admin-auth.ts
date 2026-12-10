@@ -9,6 +9,9 @@ const LOCK_MS = 60 * 1000;
 /** SHA-256 of `admin@mufudzitracker.com:mufudzi2027!` (normalized email). */
 const CREDENTIAL_HASH = "7f0d555253b5b0dce93a99a4034d2f499e494b55313346b601a86a32fd96d678";
 
+/** Shared with the ledger API — same proof the login gate verifies. */
+export const ADMIN_AUTH_PROOF = CREDENTIAL_HASH;
+
 type Session = { exp: number };
 type Attempts = { count: number; lockedUntil: number };
 
