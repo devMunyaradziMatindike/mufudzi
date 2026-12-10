@@ -404,3 +404,14 @@ export async function downloadQuote(details: QuoteDetails) {
   anchor.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 2_000);
 }
+
+export async function previewQuote(details: QuoteDetails) {
+  const doc = await buildQuote(details);
+  const blob = doc.output("blob");
+  const url = URL.createObjectURL(blob);
+  const opened = window.open(url, "_blank", "noopener,noreferrer");
+  if (!opened) {
+    URL.revokeObjectURL(url);
+    throw new Error("Popup blocked");
+  }
+}

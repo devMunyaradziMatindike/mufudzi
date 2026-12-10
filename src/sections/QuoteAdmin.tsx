@@ -14,6 +14,7 @@ import {
   downloadQuote,
   fetchUsdRates,
   money,
+  previewQuote,
   rateFor,
   type DocumentKind,
   type QuoteCurrency,
@@ -151,7 +152,20 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
     setName(item.name);
     setAddress(item.address);
     setCurrency(item.currency);
-    setStatus(`Loaded ${item.kind} from ${new Date(item.createdAt).toLocaleString()}`);
+  };
+
+  const previewItem = async (item: QuoteHistoryItem) => {
+    loadItem(item);
+    setSaving(true);
+    setStatus("");
+    try {
+      await previewQuote(historyToDetails(item));
+      setStatus(`Preview opened for ${item.name}`);
+    } catch {
+      setStatus("Could not open the PDF preview. Allow pop-ups for this site, then try again.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const resetForm = () => {
@@ -398,8 +412,13 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
                     </div>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <button type="button" className="rounded-full border border-line bg-white px-3 py-1.5 text-xs font-semibold hover:border-green" onClick={() => loadItem(item)}>
-                      Open
+                    <button
+                      type="button"
+                      className="rounded-full border border-line bg-white px-3 py-1.5 text-xs font-semibold hover:border-green disabled:opacity-50"
+                      disabled={saving}
+                      onClick={() => void previewItem(item)}
+                    >
+                      Preview
                     </button>
                     <button
                       type="button"
