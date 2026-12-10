@@ -102,6 +102,7 @@ function LoginGate({ onSuccess }: { onSuccess: () => void }) {
 function Workspace({ onSignOut }: { onSignOut: () => void }) {
   const [kind, setKind] = useState<DocumentKind>("quote");
   const [trackers, setTrackers] = useState("1");
+  const [unitPrice, setUnitPrice] = useState(String(PRICING.tracker));
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [currency, setCurrency] = useState<QuoteCurrency>("USD");
@@ -123,9 +124,17 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
   }, []);
 
   const qty = Math.floor(Number(trackers));
+  const unitPriceUsd = Number(unitPrice);
   const rate = rateFor(currency, rates ?? null);
-  const hardware = rate != null && qty > 0 ? qty * PRICING.tracker * rate : null;
-  const ready = Number.isFinite(qty) && qty > 0 && name.trim().length > 0 && address.trim().length > 0 && rate != null;
+  const hardware = rate != null && qty > 0 && Number.isFinite(unitPriceUsd) && unitPriceUsd >= 0 ? qty * unitPriceUsd * rate : null;
+  const ready =
+    Number.isFinite(qty) &&
+    qty > 0 &&
+    Number.isFinite(unitPriceUsd) &&
+    unitPriceUsd >= 0 &&
+    name.trim().length > 0 &&
+    address.trim().length > 0 &&
+    rate != null;
 
   const visible = useMemo(
     () => history.filter((item) => (filter === "all" ? true : item.kind === filter)),
@@ -138,6 +147,7 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
     setActiveId(item.id);
     setKind(item.kind);
     setTrackers(String(item.trackers));
+    setUnitPrice(String(item.unitPriceUsd));
     setName(item.name);
     setAddress(item.address);
     setCurrency(item.currency);
@@ -148,6 +158,7 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
     setActiveId(null);
     setKind("quote");
     setTrackers("1");
+    setUnitPrice(String(PRICING.tracker));
     setName("");
     setAddress("");
     setCurrency("USD");
@@ -165,6 +176,7 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
         trackers: qty,
         currency,
         rate,
+        unitPriceUsd,
         kind,
         issued: new Date(),
       };
@@ -270,6 +282,16 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
                 />
               </label>
               <label className="block text-sm font-semibold text-ink">
+                Unit amount (USD)
+                <input
+                  required
+                  inputMode="decimal"
+                  value={unitPrice}
+                  onChange={(e) => setUnitPrice(e.target.value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1"))}
+                  className={field}
+                />
+              </label>
+              <label className="block text-sm font-semibold text-ink sm:col-span-2">
                 Currency
                 <select value={currency} onChange={(e) => setCurrency(e.target.value as QuoteCurrency)} className={field}>
                   {QUOTE_CURRENCIES.map((item) => (
@@ -285,7 +307,8 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
               <p className="rounded-xl border border-line bg-surface px-3 py-3 text-sm font-semibold text-ink">
                 {qty} {qty === 1 ? "tracker" : "trackers"} · {money(hardware, currency)}
                 <span className="mt-1 block font-normal text-grey">
-                  Unit USD {PRICING.tracker}. License USD {PRICING.license}/mo after {PRICING.freeMonths} months.
+                  Unit USD {unitPriceUsd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.
+                  License USD {PRICING.license}/mo after {PRICING.freeMonths} months.
                 </span>
               </p>
             ) : (
@@ -370,8 +393,8 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
                       <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-green">{item.kind}</p>
                       <p className="mt-1 font-bold text-ink">{item.name}</p>
                       <p className="mt-0.5 text-xs text-grey">
-                        {item.trackers} {item.trackers === 1 ? "tracker" : "trackers"} · {item.currency} ·{" "}
-                        {new Date(item.createdAt).toLocaleString()}
+                        {item.trackers} {item.trackers === 1 ? "tracker" : "trackers"} · USD {item.unitPriceUsd}/ea ·{" "}
+                        {item.currency} · {new Date(item.createdAt).toLocaleString()}
                       </p>
                     </div>
                   </div>

@@ -1,3 +1,4 @@
+import { PRICING } from "../data/content";
 import type { DocumentKind, QuoteCurrency, QuoteDetails } from "./quote-pdf";
 
 const HISTORY_KEY = "mufudzi.quote.history.v1";
@@ -11,6 +12,7 @@ export type QuoteHistoryItem = {
   trackers: number;
   currency: QuoteCurrency;
   rate: number;
+  unitPriceUsd: number;
   createdAt: string;
 };
 
@@ -18,20 +20,33 @@ function readRaw(): QuoteHistoryItem[] {
   try {
     const raw = localStorage.getItem(HISTORY_KEY);
     if (!raw) return [];
-    const parsed = JSON.parse(raw) as QuoteHistoryItem[];
+    const parsed = JSON.parse(raw) as Partial<QuoteHistoryItem>[];
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item) =>
-        item &&
-        typeof item.id === "string" &&
-        (item.kind === "quote" || item.kind === "invoice") &&
-        typeof item.name === "string" &&
-        typeof item.address === "string" &&
-        typeof item.trackers === "number" &&
-        typeof item.currency === "string" &&
-        typeof item.rate === "number" &&
-        typeof item.createdAt === "string",
-    );
+    return parsed
+      .filter(
+        (item) =>
+          item &&
+          typeof item.id === "string" &&
+          (item.kind === "quote" || item.kind === "invoice") &&
+          typeof item.name === "string" &&
+          typeof item.address === "string" &&
+          typeof item.trackers === "number" &&
+          typeof item.currency === "string" &&
+          typeof item.rate === "number" &&
+          typeof item.createdAt === "string",
+      )
+      .map((item) => ({
+        id: item.id!,
+        kind: item.kind!,
+        name: item.name!,
+        address: item.address!,
+        trackers: item.trackers!,
+        currency: item.currency as QuoteCurrency,
+        rate: item.rate!,
+        unitPriceUsd:
+          typeof item.unitPriceUsd === "number" && Number.isFinite(item.unitPriceUsd) ? item.unitPriceUsd : PRICING.tracker,
+        createdAt: item.createdAt!,
+      }));
   } catch {
     return [];
   }
@@ -55,6 +70,10 @@ export function saveQuoteHistory(details: QuoteDetails): QuoteHistoryItem {
     trackers: details.trackers,
     currency: details.currency,
     rate: details.rate,
+    unitPriceUsd:
+      typeof details.unitPriceUsd === "number" && Number.isFinite(details.unitPriceUsd)
+        ? details.unitPriceUsd
+        : PRICING.tracker,
     createdAt: issued.toISOString(),
   };
   const next = [item, ...readRaw().filter((x) => x.id !== item.id)];
@@ -77,6 +96,7 @@ export function historyToDetails(item: QuoteHistoryItem): QuoteDetails {
     trackers: item.trackers,
     currency: item.currency,
     rate: item.rate,
+    unitPriceUsd: item.unitPriceUsd,
     kind: item.kind,
     issued: new Date(item.createdAt),
   };

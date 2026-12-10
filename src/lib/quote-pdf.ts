@@ -38,6 +38,8 @@ export type QuoteDetails = {
   trackers: number;
   currency: QuoteCurrency;
   rate: number;
+  /** Unit price in USD. Defaults to PRICING.tracker when omitted. */
+  unitPriceUsd?: number;
   kind?: DocumentKind;
   issued?: Date;
 };
@@ -173,7 +175,11 @@ export async function buildQuote(
   const qty = details.trackers;
   const currency = details.currency;
   const rate = details.rate;
-  const unit = PRICING.tracker * rate;
+  const unitUsd =
+    typeof details.unitPriceUsd === "number" && Number.isFinite(details.unitPriceUsd) && details.unitPriceUsd >= 0
+      ? details.unitPriceUsd
+      : PRICING.tracker;
+  const unit = unitUsd * rate;
   const total = qty * unit;
   const netCents = Math.round(total * 100);
   const vatCents = kind === "invoice" ? Math.round((netCents * 155) / 1000) : 0;
