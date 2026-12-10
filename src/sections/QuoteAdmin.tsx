@@ -308,7 +308,6 @@ function Workspace({ onSignOut }: { onSignOut: () => void }) {
                 {qty} {qty === 1 ? "tracker" : "trackers"} · {money(hardware, currency)}
                 <span className="mt-1 block font-normal text-grey">
                   Unit USD {unitPriceUsd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.
-                  License USD {PRICING.license}/mo after {PRICING.freeMonths} months.
                 </span>
               </p>
             ) : (

@@ -187,7 +187,6 @@ export async function buildQuote(
   const gross = grossCents / 100;
   const vat = vatCents / 100;
   const net = netCents / 100;
-  const license = PRICING.license * rate;
   const price = (amount: number) => money(amount, currency);
   const [font, logo, partner] = assets
     ? [assets.font, assets.logo, assets.partner]
@@ -342,8 +341,8 @@ export async function buildQuote(
       : [];
   const cardH = kind === "invoice" ? Math.max(48, 16 + bankLines.length * 3.6) : 48;
   doc.setFillColor(...SURFACE);
-  doc.roundedRect(left, y, cardW, cardH, 2, 2, "F");
-  doc.roundedRect(left + cardW + 6, y, cardW, cardH, 2, 2, "F");
+  doc.roundedRect(left, y, kind === "invoice" ? cardW : width, cardH, 2, 2, "F");
+  if (kind === "invoice") doc.roundedRect(left + cardW + 6, y, cardW, cardH, 2, 2, "F");
 
   doc.setFont("Teachers", "bold");
   doc.setFontSize(11);
@@ -355,26 +354,19 @@ export async function buildQuote(
   const payable = [ISSUER.name, ...ISSUER.lines, ISSUER.phone, ISSUER.email];
   payable.forEach((line, index) => doc.text(line, left + 5, y + 16 + index * 5));
 
-  doc.setFont("Teachers", "bold");
-  doc.setFontSize(11);
-  doc.setTextColor(...GREEN);
-  doc.text(kind === "invoice" ? "Banking Details" : "Included", left + cardW + 11, y + 8);
-  doc.setFont("Teachers", "normal");
-  doc.setTextColor(...INK);
   if (kind === "invoice") {
+    doc.setFont("Teachers", "bold");
+    doc.setFontSize(11);
+    doc.setTextColor(...GREEN);
+    doc.text("Banking Details", left + cardW + 11, y + 8);
+    doc.setFont("Teachers", "normal");
+    doc.setTextColor(...INK);
     doc.setFontSize(8);
     bankLines.forEach((line, index) => {
       if (line === "CABS ACCOUNT DETAILS" || line === "Other Banking details") doc.setFont("Teachers", "bold");
       else doc.setFont("Teachers", "normal");
       doc.text(line, left + cardW + 11, y + 15 + index * 3.6);
     });
-  } else {
-    doc.setFontSize(10);
-    const included = doc.splitTextToSize(
-      `The first ${PRICING.freeMonths} months of the license are included with each tracker. The ${price(license)} license starts after that, per tracker each month.`,
-      cardW - 12,
-    ) as string[];
-    included.forEach((line, index) => doc.text(line, left + cardW + 11, y + 16 + index * 5));
   }
 
   const footerY = 264;
