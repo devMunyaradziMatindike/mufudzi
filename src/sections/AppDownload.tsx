@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { CONTACT } from "../data/content";
+import { downloadApkWithAlerts } from "../lib/apk-download";
 
 export function useDownloadScreen() {
   const [open, setOpen] = useState(() => window.location.hash === "#download");
@@ -51,7 +52,15 @@ export function AppDownload() {
               className="h-9 w-auto sm:h-14"
             />
           </a>
-          <a href={CONTACT.apk} download="Mufudzi Tracking App.apk" className="block">
+          <a
+            href={CONTACT.apk}
+            download="Mufudzi Tracking App.apk"
+            className="block"
+            onClick={(e) => {
+              e.preventDefault();
+              void downloadApkWithAlerts();
+            }}
+          >
             <img
               src="/images/badge-google-play.png"
               alt="Download the Mufudzi Tracking App"
